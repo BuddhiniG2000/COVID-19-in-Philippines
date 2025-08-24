@@ -1,0 +1,387 @@
+---
+title: "COVID 19 pandemic in Philippines"
+author: "AS2021490-G.B.T.Sumanaweera"
+date: "2024-07-31"
+output: html_document
+---
+
+# Introduction
+
+> The Philippines is an island country in Southeast Asia made up of over 7,000 islands located in Western pacific ocean. Manila is the capital of the country and main spoken languages are Filipino and English. The economics of the philippines is still growing with facing challenges in poverty and unemployment. 
+
+### COVID-19 in Philippines
+>Corona virus 2019 (COVID 19) is a very contagious disease first appeared in Wuhan,China in late 2019.  It quickly spread to other countries, including the Philippines causing over 6 million deaths worldwide. 
+
+>Tne first COVID 19 case was reported in Philippines on January 30 , 2020 from SanLazaro Hospital in Metro Manila. Due to more people travel in and out of the country virus spred . The Philippine government try to contol the spread of the virus by closing schools and public places, enforced lockdowns and implement  travel restrictions, and social distancing guidelines. 
+
+>In the Philippines, the tropical climate has warm temperatures and high humidity throughout the year, with a rainy season from June to November. Despite the warm and humid conditions, COVID-19 still spread in the country. This suggests that other factors, such as human behavior and public health measures, play a more significant role in the spread of the virus.
+
+```{r,echo=FALSE,message=FALSE, warning=FALSE }
+library(coronavirus)
+library(tidyverse)
+
+```
+
+# Exploratory Data Analysis
+## Structure of the data set 
+ This data set provides  daily summary of Corona  virus cases . The data set has been taken from the Johns Hopkins University Center for Systems Science and Engineering (JHU CCSE) Corona virus website.
+ 
+* province: Name of province/state, for countries where data is provided split across multiple provinces/states.
+
+* date:Date in YYYY-MM-DD format
+
+* country:Name of country/region
+
+* lat:Latitude of center of geographic region, defined as either country or, if available, province
+
+* long:Longitude of center of geographic region, defined as either country or, if available, province.
+
+* type:An indicator for the type of cases (confirmed, death, recovered).
+
+* cases:Number of cases on given date
+
+* uid:Country code
+
+* iso2:Officially assigned country code identifiers with two-letter
+
+* iso3:Officially assigned country code identifiers with three-letter
+
+* code3:UN country code
+
+* combined_key:Country and province (if applicable)
+
+* population:Country or province population
+
+* continent_name:Continent name
+
+* continent_code:Continent code
+
+### Summary of the data set
+ 
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+
+philippines <- coronavirus %>%
+      filter(country == "Philippines")
+
+phl <- coronavirus %>%
+      filter(country == "Philippines") %>%
+       select(date, type, cases) 
+
+correction_negatives <- function(x, ncolumn){
+  k <- ncolumn
+  n <- nrow(x)
+  for (i in 1:n) {
+    if (x[i,k] < 0) {
+      x[i,k] <- (x[i-1,k] + x[i+1,k]) / 2
+    }else{
+      x[i,k] <- x[i,k]
+    }
+  }
+  x
+}
+
+ phl <- correction_negatives(phl, 3)
+
+```
+
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+ phl <- coronavirus %>%
+      filter(country == "Philippines") %>%
+      select(date, type, cases) 
+
+library(skimr)
+skim(philippines)
+
+```
+
+## Visualization of the confirmed , death and recovery cases
+### Confirmed cases of philippines
+```{r,echo=FALSE,message=FALSE, warning=FALSE }
+
+confirmed <- phl %>%
+             filter(type == "confirmed")
+
+confirmed %>%
+  ggplot(aes(x = date, y = cases)) +
+  geom_line(colour= "blue") + 
+  labs(x= "Dates",
+     y= "Confirmed cases",
+     title = "Confirmed cases in Philippines")
+```
+This figure shows that the rapid increase of the confirmed cases of Philippines in year 2022. There are some increasing and decreasing patterns of confirmed cases during the year 2021. After 2022 confirmed cases are decreased.
+
+### Death cases of Philippines
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+deaths <- phl %>%
+          filter(type == "death")
+deaths %>%
+  ggplot(aes(x = date, y = cases)) +
+  geom_line(colour="red") +  labs(x= "Dates",
+                      y= "Death cases",
+                      title = "Death cases in Philippines")
+
+```
+According to the figure the large number of deaths were recorded in Philippines between 2021 and 2022. There is a decreasing pattern of deaths after 2022. 
+
+### Recovery cases of Philippines 
+```{r,echo=FALSE,message=FALSE, warning=FALSE }
+recoveries <- phl %>%
+              filter(type == "recovery")
+
+recoveries %>%
+  ggplot(aes(x = date, y = cases)) +
+  geom_path(colour="green") + labs(x= "Dates",
+                                 y= "Recovery cases",
+                                 title = "Recovery cases in Philippines")
+
+```
+
+The figure shows that there is a rapid increase of the recovery cases in year 2021. This may be happen due to the starting of vaccination in Philippines during that period. The recovery cases were zero after the middle of 2021.
+
+### All cases in Philippines 
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+phl %>%
+  ggplot(aes(x = date, y = cases, colour = cases)) +
+  facet_grid(rows = vars(type),switch = "y") +
+  geom_line()
+
+```
+
+According to the figure the number of death cases are very lower than the number of confirmed  cases in Philippines. After 2022 there are less number of confirmed cases recorded. 
+
+## Active Cases in Philippines  
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+
+active_phl <- phl %>%
+  group_by(type, date) %>%
+  summarise(total_cases = sum(cases)) %>%
+  pivot_wider(names_from = type, values_from = total_cases, values_fill = list(total_cases = 0)) %>%
+  arrange(date) %>%
+  mutate(active = cumsum(confirmed)-cumsum(death) -cumsum(recovery))
+  
+ggplot(active_phl, aes(x = date, y = active)) + 
+  geom_line(color = "blue" , size=2) +
+  labs(title = "Daily Active Cases in philippines ",
+       x = "Dates",
+       y = "Active Cases")
+
+```
+
+This figure shows that  increase of the active cases after middle of 2021. This can be happen due to the zeros in recovery cases after middle of 2021. 
+
+## Comparison between other countries.
+### Comparison between neighbouring countries.
+```{r,echo=FALSE,message=FALSE, warning=FALSE, eval=FALSE}
+neigbour2 <- coronavirus %>%
+  filter(country == c("Vietnam", "Malaysia", "Philippines", "Laos")) %>%
+  select(date, country, type, cases)
+skim(neighbour2)
+
+correction_negatives <- function(x, ncolumn){
+  k <- ncolumn
+  n <- nrow(x)
+  for (i in 1:n) {
+    if (x[i,k] < 0) {
+      x[i,k] <- (x[i-1,k] + x[i+1,k]) / 2
+    }else{
+      x[i,k] <- x[i,k]
+    }
+  }
+  x
+}
+neigbour2 <- correction_negatives(neigbour2, 4)
+
+```
+Here three of neighbouring  countries are considered . Such as Vietnam, Malaysia and Laos. 
+
+#### Comparison of confirmed cases
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+neigbour2 <- coronavirus %>%
+  filter(country == c("Vietnam", "Malaysia", "Philippines", "Laos")) %>%
+  select(date, country, type, cases)
+
+neigh_confirm2 <- neigbour2 %>%
+  filter(type == "confirmed")
+options(scipen = 999)
+neigh_confirm2 %>%
+  ggplot(aes(x = date, y = cases, colour = country)) +
+  facet_grid(rows = vars(country) , scales = "free_y", switch = "y" ) +
+  geom_line()  + labs(x= "Dates",
+                      y= "confirmed cases",
+                      title = "comparison of confirmed cases with neighbouring countries")
+
+```
+
+Considering Vietnam and Laos, it seems that  more confirmed cases were started to record after middle of 2021 while  more confirmed cases of Malaysia and Philippines were started to record in 2020. There is an increasing pattern in from middle of 2021 to middle of 2022 in Laos , Malaysia and Philippines . 
+
+#### Comparison of the death cases
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+neigh_deaths2 <- neigbour2 %>%
+  filter(type == "death")
+
+
+neigh_deaths2 %>%
+  ggplot(aes(x = date, y = cases, colour = country)) + 
+  facet_grid(rows = vars(country), scales= "free_y" ,switch = "y") +
+  geom_line()  + labs(x= "Dates",
+                      y= "death cases",
+                      title = "comparison of death cases with neighbouring countries")
+
+```
+
+This figure represent that the number of deaths in Laos is very low when compare to the other three countries. There is an increment of death cases in Malaysia, Philippines and Vietnam in the middle of year 2021.
+
+#### Comparison the recovery cases
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+
+neigh_recoveries2  <- neigbour2 %>%
+  filter(type == "recovery")
+
+neigh_recoveries2 %>%
+  ggplot(aes(x = date, y = cases, colour = country)) +
+  facet_grid(rows = vars(country),scales = "free_y", switch = "y") +
+  geom_line()  + labs(x= "Dates",
+                      y= "recovery cases",
+                      title = "comparison of recovery cases with neighbouring countries")
+
+```
+
+According to the figure the recovery cases has increasing pattern in Laos, Malaysia and Vietnam . But the number of recovery cases are lower than that of Philippines. 
+
+### Total confirmed , death , recovery of neighbouring countries
+
+#### Total confirm
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+Total_confirm <- neigh_confirm2 %>%
+  group_by(country) %>%
+  summarise(total = sum(cases))
+
+Total_confirm %>%
+  ggplot(aes(x = country, y = total, fill = I("blue"))) +
+  geom_col() + labs(x= "Country",
+                    y= "Toal confirmed count",
+                    title = "Distribution of total confirmed counts")
+
+```
+
+This figure shows that the highest number of confirmed cases were recorded from Vietnam during the period while Laos record the least number of confirmed cases. 
+
+#### Total deaths
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+Total_deaths <- neigh_deaths2 %>%
+  group_by(country) %>%
+  summarise(total = sum(cases))
+
+Total_deaths %>%
+  ggplot(aes(x = country, y = total, fill = I("red"))) +
+  geom_col() + labs(x= "Country",
+                    y= "Toal death count",
+                    title = "Distribution of total death counts")
+
+```
+
+According to the figure Philippines had the largest number of deaths during the period and Laos had the least number of deaths. 
+
+#### Total recovery
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+Total_recovery <- neigh_recoveries2 %>%
+  group_by(country) %>%
+  summarise(total = sum(cases))
+
+Total_recovery %>%
+  ggplot(aes(x = country, y = total, fill = I("green"))) +
+  geom_col() + labs(x= "Country",
+                    y= "Toal recovery count",
+                    title = "Distribution of total recovery counts")
+
+```
+
+The highest number of recovery cases are recorded from Philippines according to this figure . Laos recorded the least number of recovery cases. 
+
+### Comparying countries which in same population range 
+The population of Philippines is  109581085. 
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+popdata <- coronavirus %>%
+          filter(population > 100000000 & population < 120000000 & country != "China") %>%
+          select(country, date, type, cases)
+
+correction_negatives <- function(x, ncolumn){
+  k <- ncolumn
+  n <- nrow(x)
+  for (i in 1:n) {
+    if (x[i,k] < 0) {
+      x[i,k] <- (x[i-1,k] + x[i+1,k]) / 2
+    }else{
+      x[i,k] <- x[i,k]
+    }
+  }
+  x
+}
+
+popdata <- correction_negatives(popdata, 4)
+
+popdata2 <- popdata %>%
+            group_by(country, type)
+
+```
+#### Confirmed cases
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+popconfirmed <- popdata2 %>%
+  filter(type == "confirmed")
+
+popconfirmed %>%
+  ggplot(aes(x = date, y = cases, colour = country)) + 
+  geom_line() + facet_wrap (~country) +labs(x= "Dates",
+                                            y= "confirmed cases",
+                                            title = "confirmed cases in countries with same population range ")
+
+```
+
+Large number of confirmed cases were recorded from the Philippines compare to the Egypt and Ethiopia during the period 2020 to 2023.
+
+#### Death cases
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+popdeath <- popdata2 %>%
+  filter(type == "death")
+
+popdeath %>%
+  ggplot(aes(x = date, y = cases, colour = country)) + 
+  geom_line() + facet_wrap (~country) +labs(x= "Dates",
+                                           y= "death cases",
+                                           title = "death cases in countries with same population range")
+
+```
+
+Compare to the other two countries Philippines show the large number of death cases according to the figure.
+
+#### Recovery cases
+```{r,echo=FALSE,message=FALSE, warning=FALSE}
+poprecovery <- popdata2 %>%
+  filter(type == "recovery")
+
+poprecovery %>%
+  ggplot(aes(x = date, y = cases, colour = country)) + 
+  geom_line() +facet_wrap (~country) + labs(x= "Dates",
+                                            y= "recovery cases",
+                                           title = "recovery cases in countries with same population range")
+```
+ 
+ This shows that large number of recovery cases were recorded in Philippines compare to other two countries.
+
+# Conclusion
+*	The number of deaths due to coronavirus in the Philippines is very small compared to the number of confirmed cases reported.
+* When the start of the COVID-19 virus was being talked about in the world, more patients have started to be found in the Philippines and Malaysia. However, more patients in Laos and Vietnam have been found in the middle of 2021.  
+* As a whole, the number of people infected with Coronavirus has increased significantly at the beginning of the year 2022 in these four countries.
+* Compared to other countries the number of COVID-19 deaths in Laos is very low. Also, recovery cases of COVID-19 in the Philippines are high.
+* Compared to the total number of patients found in Vietnam, the number of recoveries is very low. However, compared to the number of patients reported in the Philippines and Malaysia, a significant number has been recovered.
+* The population of the Philippines is 1095810. However, the number of COVID-19 confirmed cases, deaths and recoveries in the Philippines are very high compared to the countries of Egypt and Ethiopia with almost the same population.
+
+# Discussion
+This report provides some information about COVID-19 in the Philippines. The analysis is done according to the confirmed cases , death cases and recovery cases. The active cases are calculated using the provided data in this report. Since there were some negative values in the provided data set the negative values were imputed by replacing the value with the mean value of the previous value and the after value.
+
+When comparing with the countries in the same population range, china has been removed because the data has been collected for the data has been collected for the province wise population of China has not been used for country wise comparison in this report.
+
+# References
+1.U.S.National Library of Medicine.(2023). *Understanding inflation: Impacts on the economy*. In Health Economics Information Resources: A Self-Study Course. Retrieved from:https://www.ncbi.nlm.nih.gov/books/NBK554776 
+
+2.Philippines. (n.d.). In Encyclopedia Britannica. Retrieved August 2, 2024, from:https://www.britannica.com/place/Philippines
